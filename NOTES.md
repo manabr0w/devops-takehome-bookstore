@@ -174,18 +174,9 @@ Time-boxed to 5 hours; the subset below was found but deliberately not fixed, wi
 ### DevOps/infra-level (in scope, but cut for time)
 - **No worker healthcheck.** `web`/`db`/`redis` have Docker healthchecks; `worker` doesn't (it's not an HTTP service). A Redis-heartbeat-key-with-TTL approach was designed but not implemented — a crashed worker currently goes unnoticed except via `docker compose ps`.
 - **CORS still fully open** (`cors: true` globally on `/api/**` in `nuxt.config.js`) — tied to the "no auth" product gap above, so restricting it meaningfully needs an auth story first.
-- **`db`/`redis` ports still published on `0.0.0.0`** instead of bound to `127.0.0.1:5432:5432` — low effort, cut purely for time.
-- **No dedicated `migrate` service/step.** Schema currently gets created either by `docker-entrypoint-initdb.d` (`docker/postgres-init/001_init.sql`, runs once on a fresh volume) or manually via `make migrate` (`app/server/db/migrations/001_init.js`) — these two duplicate the same `CREATE TABLE` statements with no shared source of truth and no migration-tracking table.
 - **No observability stack** (Prometheus/Grafana/Loki). Postgres/Redis exporters plus `prom-client` business metrics (`orders_created_total` vs `orders_confirmed_total`) were identified as the highest-value addition, since they'd directly surface the worker-crash/order-loss issue above — full stack setup is a multi-hour effort on its own.
 - **No alerting.** Even with healthchecks in place, nothing notifies anyone (Slack/PagerDuty) when a container goes `unhealthy`.
 - **No image vulnerability scanning in CI** (Trivy was the intended tool) before an image tagged `${{ github.sha }}` is considered "good."
-- **CI never exercises the actual `docker-compose.yml` topology end-to-end** — it builds `runner`/`worker-runner` in isolation and runs the app via bare `npm run start`, so the exact bug class hit during local debugging (wrong `target`, `command:` silently overriding `CMD`) would not be caught automatically today.
-- **`iFaxity/wait-on-action@v1` pinned by tag, not commit SHA** — supply-chain hardening item, left open.
-- **`aws_iam_policy.bookstore_deploy` is defined but never attached to a role.** As written it grants no one any permissions yet; a full `aws_iam_role` + `aws_iam_role_policy_attachment` + trust policy was sketched but not added.
-- **Terraform ECR ARN uses a wildcard account ID** (`arn:aws:ecr:${var.region}:*:...`) instead of `data.aws_caller_identity.current.account_id`.
-- **No resource tagging in Terraform** (`Environment`, `ManagedBy`, `Project`).
-- **No `terraform.tfvars.example`** documenting expected values for `vpc_id` / `allowed_db_cidr_blocks`.
-- **`db-backup` service is wired in but an actual backup run (and restore) hasn't been executed end-to-end** — see Rollback/Cleanup Notes.
 - **`logger.js` still emits unstructured string logs** (`` `${timestamp} ${message} ${JSON.stringify(data)}` ``) instead of JSON, which would make future log aggregation (Loki, CloudWatch Logs Insights) harder to query than necessary.
 - **No `timeout-minutes` on the CI job** — a hang in the readiness-wait step would run for the platform default timeout instead of failing fast.
 - Full observability stack, full cloud deployment, and a fully wired CI/CD (push-to-registry, deploy) were all explicitly deprioritized given the 5-hour cap and no provisioned cloud infra/registry to target — see **Next 30/60/90 Plan**.
